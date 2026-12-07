@@ -1,0 +1,6 @@
+{
+  "name": "AI Phishing Detector REACT",
+  "description": "An AI-powered application to detect phishing links, malicious QR codes, and suspicious social media profiles. Includes an AI assistant to answer your security questions.",
+  "requestFramePermissions": [],
+  "prompt": ""
+}

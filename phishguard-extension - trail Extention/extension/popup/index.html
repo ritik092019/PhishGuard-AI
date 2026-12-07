@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>PhishGuard AI</title>
+    <style>
+      body {
+        margin: 0;
+        padding: 10px;
+        font-family: Arial, sans-serif;
+        width: 300px;
+      }
+      .box {
+        border: 2px solid #ccc;
+        padding: 15px;
+        border-radius: 10px;
+        box-shadow: 0 0 10px #999;
+      }
+      .status {
+        font-size: 18px;
+        font-weight: bold;
+        margin-bottom: 10px;
+      }
+      .phishing {
+        color: red;
+      }
+      .safe {
+        color: green;
+      }
+      .confidence {
+        font-size: 14px;
+        margin-top: 5px;
+      }
+      .details {
+        margin-top: 10px;
+        font-size: 13px;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="box">
+      <div id="status" class="status">Loading...</div>
+      <div id="confidence" class="confidence"></div>
+      <div id="details" class="details"></div>
+    </div>
+
+    <script src="popup.js"></script>
+  </body>
+</html>

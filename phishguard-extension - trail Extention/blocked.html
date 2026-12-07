@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <!-- ✅ Fixes charset warning -->
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <!-- ✅ Fixes viewport warning -->
+    <title>Blocked Site</title>
+    <style>
+      body {
+        font-family: Arial, sans-serif;
+        background-color: #f44336;
+        color: white;
+        text-align: center;
+        padding-top: 20vh;
+      }
+      h1 {
+        font-size: 2rem;
+      }
+      p {
+        font-size: 1.2rem;
+      }
+      .site {
+        background: rgba(255, 255, 255, 0.2);
+        padding: 5px 10px;
+        border-radius: 5px;
+        display: inline-block;
+        word-break: break-word;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>🚫 This site has been blocked</h1>
+    <p>
+      The site <span class="site" id="site-name"></span> is flagged as unsafe.
+    </p>
+
+    <script>
+      // Show blocked site name from query string
+      const params = new URLSearchParams(window.location.search);
+      const site = params.get("site") || "Unknown Site";
+      document.getElementById("site-name").textContent = site;
+    </script>
+  </body>
+</html>
