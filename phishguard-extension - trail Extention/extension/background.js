@@ -2,16 +2,16 @@
 chrome.webNavigation.onBeforeNavigate.addListener(async (details) => {
   const url = details.url;
 
-  // Ignore browser and extension pages
-  if (url.startsWith("chrome://") || url.startsWith("chrome-extension://")) return;
+  if (details.frameId !== 0 || !/^https?:\/\//.test(url)) return;
 
   try {
-    const res = await fetch("http://localhost:8000/analyze/url", { // ✅ Fixed endpoint
+    const res = await fetch("http://127.0.0.1:8000/analyze/url", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ url })
     });
 
+    if (!res.ok) throw new Error(`Scan failed (${res.status})`);
     const data = await res.json();
 
     if (data.action === "block") {

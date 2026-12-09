@@ -13,17 +13,21 @@ from nltk.tokenize import word_tokenize, sent_tokenize
 from nltk.stem import WordNetLemmatizer
 from nltk.sentiment import SentimentIntensityAnalyzer
 
-# Download required NLTK data
-try:
-    nltk.download('punkt', quiet=True)
-    nltk.download('stopwords', quiet=True)
-    nltk.download('wordnet', quiet=True)
-    nltk.download('vader_lexicon', quiet=True)
-    nltk.download('averaged_perceptron_tagger', quiet=True)
-except Exception as e:
-    logging.warning(f"Failed to download NLTK data: {e}")
-
 logger = logging.getLogger(__name__)
+
+for package, resource in (
+    ("punkt_tab", "tokenizers/punkt_tab/english/"),
+    ("stopwords", "corpora/stopwords"),
+    ("wordnet", "corpora/wordnet.zip"),
+    ("vader_lexicon", "sentiment/vader_lexicon.zip"),
+):
+    try:
+        nltk.data.find(resource)
+    except LookupError:
+        try:
+            nltk.download(package, quiet=True)
+        except Exception as exc:
+            logger.warning("Failed to download NLTK package %s: %s", package, exc)
 
 class TextProcessor:
     """Utility class for text preprocessing and analysis"""

@@ -1,14 +1,7 @@
-import { GoogleGenAI, Type } from "@google/genai";
+import { Type } from '@google/genai';
+import { gemini } from './geminiClient';
+import { GEMINI_MODEL } from './geminiModel';
 import { DetectionStatus, AnalysisResult, InstagramProfile } from '../types';
-
-const API_KEY = "AIzaSyDCv5wB6N54u5eOaYi451671PzYz4k1sLw"
-
-if (!API_KEY) {
-  // This will be handled by the environment, but it's good practice to have a check.
-  console.error("API_KEY environment variable not set.");
-}
-
-const ai = new GoogleGenAI({ apiKey: API_KEY });
 
 const responseSchema = {
   type: Type.OBJECT,
@@ -30,8 +23,8 @@ const responseSchema = {
 // Shared function for both URL & SMS/Email analysis
 const runAnalysis = async (prompt: string): Promise<AnalysisResult> => {
   try {
-    const response = await ai.models.generateContent({
-      model: "gemini-2.5-flash",
+    const response = await gemini.models.generateContent({
+      model: GEMINI_MODEL,
       contents: prompt,
       config: {
         responseMimeType: "application/json",

@@ -9,11 +9,10 @@
 ## How to Run:
 
 ### Backend:
-1. Navigate to backend folder:
+From the `phishguard-extension - trail Extention` folder, run:
 ```
-cd backend
-pip install -r requirements.txt
-uvicorn main:app --reload
+python -m pip install -r backend/requirements.txt
+python -m uvicorn backend.main:app --host 127.0.0.1 --port 8000
 ```
 
 ### Chrome Extension:
