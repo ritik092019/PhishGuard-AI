@@ -9,8 +9,7 @@
     "scripting",
     "tabs",
     "storage",
-    "webRequest",
-    "webRequestBlocking"
+    "webNavigation"
   ],
 
   "host_permissions": [
@@ -30,13 +29,6 @@
   "background": {
     "service_worker": "background.js"
   },
-
-  "content_scripts": [
-    {
-      "matches": ["<all_urls>"],
-      "js": ["content.js"]
-    }
-  ],
 
   "web_accessible_resources": [
     {

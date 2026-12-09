@@ -1,29 +1,38 @@
 document.addEventListener("DOMContentLoaded", () => {
   chrome.tabs.query({ active: true, currentWindow: true }, (tabs) => {
-    const currentUrl = tabs[0].url;
+    const currentUrl = tabs[0]?.url;
+    if (!currentUrl || !/^https?:\/\//.test(currentUrl)) {
+      document.getElementById("status").textContent = "Open a website to scan it.";
+      return;
+    }
 
-    // Simulate backend API call
-    fetch("http://localhost:8000/analyze-url", {
+    fetch("http://127.0.0.1:8000/analyze/url", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ url: currentUrl })
     })
-    .then(res => res.json())
+    .then(res => {
+      if (!res.ok) throw new Error(`Scan failed (${res.status})`);
+      return res.json();
+    })
     .then(data => {
       const statusDiv = document.getElementById("status");
       const confDiv = document.getElementById("confidence");
       const detailsDiv = document.getElementById("details");
 
-      if (data.verdict === "phishing") {
+      if (typeof data.is_phishing !== "boolean") {
+        throw new Error("No verdict returned.");
+      }
+      if (data.is_phishing) {
         statusDiv.textContent = "⚠️ Phishing Site Detected!";
         statusDiv.classList.add("phishing");
         confDiv.textContent = `Confidence: ${(data.confidence * 100).toFixed(1)}%`;
-        detailsDiv.textContent = data.details || "Suspicious content detected in layout or domain.";
+        detailsDiv.textContent = data.reasoning.join(" ");
       } else {
         statusDiv.textContent = "✅ This site looks safe.";
         statusDiv.classList.add("safe");
         confDiv.textContent = `Confidence: ${(data.confidence * 100).toFixed(1)}%`;
-        detailsDiv.textContent = data.details || "No known phishing patterns found.";
+        detailsDiv.textContent = data.reasoning.join(" ");
       }
     })
     .catch(err => {

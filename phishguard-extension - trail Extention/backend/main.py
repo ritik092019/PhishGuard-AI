@@ -1,5 +1,5 @@
 # backend/main.py
-from fastapi import FastAPI, Request
+from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
@@ -40,14 +40,8 @@ async def analyze_url(request: URLRequest):
 
     # Get model + heuristic results
     result = detection_service.analyze_url(request.url)
-
-    # Standardise reasoning: always ML prediction first
-    reasoning = []
-    if "confidence" in result:
-        reasoning.append(f"ML model predicted {'phishing' if result['is_phishing'] else 'safe'} "
-                         f"(confidence {result['confidence']})")
-    if "reasoning" in result:
-        reasoning.extend(result["reasoning"])
+    if result["error"]:
+        raise HTTPException(status_code=503, detail=result["message"])
 
     # Decide recommended action for frontend
     # - block → confirmed phishing
@@ -64,7 +58,7 @@ async def analyze_url(request: URLRequest):
         "error": False,
         "is_phishing": result["is_phishing"],
         "confidence": result.get("confidence", None),
-        "reasoning": reasoning,
+        "reasoning": result["reasoning"],
         "action": action
     }
 

@@ -1,5 +1,7 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
-import { GoogleGenAI, Chat } from "@google/genai";
+import type { Chat } from '@google/genai';
+import { gemini } from '../services/geminiClient';
+import { GEMINI_MODEL } from '../services/geminiModel';
 import { SparklesIcon, PaperAirplaneIcon, UserIcon } from './Icons';
 import { ChatMessage } from '../types';
 
@@ -17,9 +19,8 @@ const Chatbot: React.FC = () => {
     useEffect(() => {
         const initChat = () => {
             try {
-                const ai = new GoogleGenAI({ apiKey: process.env.API_KEY });
-                const chatSession = ai.chats.create({
-                    model: 'gemini-2.5-flash',
+                const chatSession = gemini.chats.create({
+                    model: GEMINI_MODEL,
                     config: {
                         systemInstruction: "You are a friendly and helpful AI assistant for a Phishing Detector website. Your role is to educate users about phishing, explain how to use the website's tools (URL Scanner, QR Scanner, SMS/Email Scanner, Instagram Profile Scanner), and answer general questions about online security. Be concise and easy to understand. Format your responses with markdown for better readability (e.g., using lists, bold text, etc.). Do not give financial advice or ask for personal information.",
                     },
