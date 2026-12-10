@@ -1,8 +1,10 @@
 import React, { useState, useRef, useCallback } from 'react';
 import { analyzeUrl } from '../services/geminiService';
+import { recordScanEvent } from '../services/dashboardService';
 import { AnalysisResult, DetectionStatus } from '../types';
 import ResultDisplay from './ResultDisplay';
 import { QrCodeIcon } from './Icons';
+import { LaserScanOverlay } from './motion/LaserScanOverlay';
 
 declare const jsQR: any;
 
@@ -27,6 +29,14 @@ const QRScanner: React.FC = () => {
     const analysisResult = await analyzeUrl(url);
     setResult(analysisResult);
     setIsLoading(false);
+    void recordScanEvent({
+      scan_type: 'qr',
+      source: 'web_qr_scanner',
+      target: url,
+      verdict: analysisResult.classification,
+      explanation: analysisResult.explanation,
+      details: { xai: analysisResult.xai },
+    });
   }, []);
 
   const processFile = useCallback((file: File) => {
@@ -177,8 +187,18 @@ const QRScanner: React.FC = () => {
         </div>
       )}
 
+      {isLoading && (
+        <div className="mb-6">
+          <LaserScanOverlay
+            compact
+            title="Decoding & scanning QR payload…"
+            subtitle="Extracting destination link and analyzing phishing indicators."
+          />
+        </div>
+      )}
+
       {(decodedUrl || (result && result.classification !== DetectionStatus.NONE)) && (
-         <ResultDisplay result={result} scannedValue={decodedUrl} />
+         <ResultDisplay result={result} scannedValue={decodedUrl} moduleName="QR Code Scanner" scanType="qr" />
       )}
     </div>
   );

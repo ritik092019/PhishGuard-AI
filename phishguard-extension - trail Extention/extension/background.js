@@ -1,13 +1,42 @@
+function sendExtensionHeartbeat() {
+  fetch("http://127.0.0.1:5000/api/dashboard/extension-heartbeat", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ extension_version: chrome.runtime.getManifest().version, browser: "Chrome" })
+  }).catch(() => {});
+}
+
+chrome.runtime.onInstalled.addListener(sendExtensionHeartbeat);
+chrome.runtime.onStartup.addListener(sendExtensionHeartbeat);
+
+function isTrustedLocalUrl(rawUrl) {
+  try {
+    const hostname = new URL(rawUrl).hostname.toLowerCase();
+    return (
+      hostname === "localhost" ||
+      hostname === "127.0.0.1" ||
+      hostname === "::1" ||
+      hostname === "[::1]"
+    );
+  } catch {
+    return false;
+  }
+}
+
 // Intercept all navigations
 chrome.webNavigation.onBeforeNavigate.addListener(async (details) => {
   const url = details.url;
 
   if (details.frameId !== 0 || !/^https?:\/\//.test(url)) return;
+  sendExtensionHeartbeat();
+
+  // Never block local development hosts (e.g. OminiShield on localhost:5173)
+  if (isTrustedLocalUrl(url)) return;
 
   try {
     const res = await fetch("http://127.0.0.1:8000/analyze/url", {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: { "Content-Type": "application/json", "X-Scan-Source": "browser_extension" },
       body: JSON.stringify({ url })
     });
 

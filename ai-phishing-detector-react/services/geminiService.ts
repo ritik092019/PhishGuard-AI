@@ -2,6 +2,14 @@ import { Type } from '@google/genai';
 import { gemini } from './geminiClient';
 import { GEMINI_MODEL } from './geminiModel';
 import { DetectionStatus, AnalysisResult, InstagramProfile } from '../types';
+import {
+  XAI_SCHEMA_PROPERTIES,
+  buildFallbackXAI,
+  extractClientInstagramEvidence,
+  extractClientTextEvidence,
+  extractClientUrlEvidence,
+  normalizeXAI,
+} from './xaiService';
 
 const responseSchema = {
   type: Type.OBJECT,
@@ -14,20 +22,29 @@ const responseSchema = {
     explanation: {
       type: Type.STRING,
       description:
-        "A brief explanation for the classification, highlighting any detected risks.",
+        'A concise 2-3 sentence summary explaining the verdict and primary reason.',
+    },
+    xai: {
+      type: Type.OBJECT,
+      properties: XAI_SCHEMA_PROPERTIES,
+      required: ['short_description', 'detailed_analysis'],
     },
   },
-  required: ["classification", "explanation"],
+  required: ['classification', 'explanation', 'xai'],
 };
 
-// Shared function for both URL & SMS/Email analysis
-const runAnalysis = async (prompt: string): Promise<AnalysisResult> => {
+const runAnalysis = async (
+  prompt: string,
+  scanType: string,
+  evidenceSummary: string[],
+  uncertaintyDefault?: string,
+): Promise<AnalysisResult> => {
   try {
     const response = await gemini.models.generateContent({
       model: GEMINI_MODEL,
       contents: prompt,
       config: {
-        responseMimeType: "application/json",
+        responseMimeType: 'application/json',
         responseSchema: responseSchema,
         temperature: 0,
       },
@@ -38,33 +55,48 @@ const runAnalysis = async (prompt: string): Promise<AnalysisResult> => {
 
     let classification: DetectionStatus;
     switch (result.classification) {
-      case "Safe":
+      case 'Safe':
         classification = DetectionStatus.SAFE;
         break;
-      case "Suspicious":
+      case 'Suspicious':
         classification = DetectionStatus.SUSPICIOUS;
         break;
-      case "Phishing":
+      case 'Phishing':
         classification = DetectionStatus.PHISHING;
         break;
       default:
-        classification = DetectionStatus.SUSPICIOUS; // fallback
+        classification = DetectionStatus.SUSPICIOUS;
     }
+
+    const summaryText =
+      (result.xai?.short_description as string | undefined)?.trim() ||
+      (typeof result.explanation === 'string' ? result.explanation.trim() : '') ||
+      'No explanation provided.';
+
+    const fallbackXai = buildFallbackXAI({
+      scanType,
+      verdict: classification,
+      summary: summaryText,
+      evidence: evidenceSummary,
+      uncertaintyNote: uncertaintyDefault,
+    });
+
+    const xai = normalizeXAI(result.xai, fallbackXai, 'gemini');
 
     return {
       classification,
-      explanation: result.explanation || "No explanation provided.",
+      explanation: xai.short_description,
+      xai,
     };
   } catch (error) {
-    console.error("Error analyzing content with Gemini API:", error);
+    console.error('Error analyzing content with Gemini API:', error);
     return {
       classification: DetectionStatus.ERROR,
       explanation:
-        "An error occurred during analysis. The AI model might be unavailable or the content could not be processed.",
+        'An error occurred during analysis. The AI model might be unavailable or the content could not be processed.',
     };
   }
 };
-
 
 export const analyzeUrl = async (url: string): Promise<AnalysisResult> => {
   let fullUrl = url.trim();
@@ -72,63 +104,80 @@ export const analyzeUrl = async (url: string): Promise<AnalysisResult> => {
     fullUrl = `http://${fullUrl}`;
   }
 
-  const prompt = `You are an expert cybersecurity analyst specializing in detecting phishing URLs. Your task is to analyze the following URL and determine if it's safe, suspicious, or a phishing attempt. Be highly critical and pay close attention to subtle tricks.
+  const evidence = extractClientUrlEvidence(fullUrl);
+  const evidenceLines = Object.entries(evidence).map(([k, v]) => `${k}: ${JSON.stringify(v)}`);
 
-Analyze these key areas:
-1.  **Domain Name Analysis:**
-    *   **Impersonation:** Does the domain name try to impersonate a well-known brand (e.g., 'paypa1.com' instead of 'paypal.com', 'amazon-support.com')?
-    *   **Typosquatting & Cybersquatting:** Are there subtle misspellings, extra characters, or swapped letters?
-    *   **Hyphenation:** Look for suspicious use of hyphens to mimic subdomains or append keywords (e.g., \`www.bank-of-america-security.com\`).
-2.  **Top-Level Domain (TLD):** Is the TLD unusual for the service it claims to be (e.g., a bank using a \`.info\` or \`.xyz\` domain)?
-3.  **Keywords in Domain/Path:** Scrutinize the presence of words like 'login', 'verify', 'secure', 'account', 'update', 'free', 'gift'. While not always malicious, their presence in the main domain for a service you don't recognize is a red flag.
-4.  **Subdomain Analysis:** Are the subdomains generic or trying to create a false sense of security (e.g., \`secure-login.some-random-site.com\`)?
-5.  **URL Structure:** Is it overly long or complex with random characters, trying to hide the true domain?
+  const prompt = `You are an expert cybersecurity analyst and Explainable AI (XAI) engine specializing in detecting phishing URLs.
+Analyze the URL and extracted structural evidence below, classify it as "Safe", "Suspicious", or "Phishing", and generate a grounded XAI explanation.
 
-Based on your analysis, classify the URL as "Safe", "Suspicious", or "Phishing" and provide a brief explanation, highlighting the specific red flags you discovered. Be particularly careful to distinguish between a path on a legitimate domain (e.g., \`google.com/maps\`) and a deceptive domain name (e.g., \`google.com-maps.net\`).
+STRICT EVIDENCE RULES:
+- Base your findings ONLY on the URL string and extracted structural evidence provided below.
+- Do NOT fabricate domain registration age, WHOIS records, SSL certificate issuers, VirusTotal counts, or ML confidence percentages.
+- In detailed_analysis.ml_prediction, state explicitly: "Unavailable — evaluated by Gemini semantic and URL structural analysis without a local ML model."
+- In detailed_analysis.rule_based_and_intel, list only the observed structural checks (e.g., HTTPS usage, IP host, matched keywords, subdomain count) and note that live WHOIS/threat-intel lookups were not run here.
+- In detailed_analysis.uncertainty_note, note that live page content and DNS/WHOIS telemetry were not fetched.
+
+EXTRACTED URL EVIDENCE:
+${JSON.stringify(evidence, null, 2)}
 
 The URL to analyze is: \`${fullUrl}\``;
-  return await runAnalysis(prompt);
+
+  return await runAnalysis(
+    prompt,
+    'URL',
+    evidenceLines,
+    'Evaluated URL string and structural properties only; live webpage content and external WHOIS/VirusTotal intelligence were not queried.',
+  );
 };
 
 export const analyzeText = async (text: string): Promise<AnalysisResult> => {
-  const prompt = `You are an expert cybersecurity analyst. Your task is to analyze the following text from an SMS or email and determine if it's part of a phishing or scam attempt. Be highly critical.
+  const evidence = extractClientTextEvidence(text);
+  const evidenceLines = Object.entries(evidence).map(([k, v]) => `${k}: ${JSON.stringify(v)}`);
 
-Analyze these key areas:
-1.  **Sender/Recipient Domains:** Scrutinize the domains in the 'From' and 'To' fields. Do they look fake, generic, or suspicious (e.g., 'faketechhub.com', 'examplemail.com')? Is there a mismatch between the sender's email domain and the company they claim to represent?
-2.  **Sense of Urgency or Threats:** Does the message pressure you to act immediately? Phishers often use threats or urgent deadlines to prevent you from thinking critically.
-3.  **Suspicious Links or Attachments:** (If present) Do links lead to unexpected domains? Are there unsolicited attachments?
-4.  **Unusual Requests:** Does it ask for sensitive information like passwords, credit card details, or login credentials?
-5.  **Poor Quality:** Look for spelling mistakes, bad grammar, or generic greetings like "Dear User."
-6.  **Context:** Does the message make sense? Is it about an account you don't have or an order you didn't make?
+  const prompt = `You are an expert cybersecurity analyst and Explainable AI (XAI) engine specializing in SMS and email phishing detection.
+Analyze the message text and extracted text evidence below, classify it as "Safe", "Suspicious", or "Phishing", and generate a grounded XAI explanation.
 
-Based on your analysis, classify the content as "Safe", "Suspicious", or "Phishing" and provide a brief explanation, highlighting the specific red flags you discovered.
+STRICT EVIDENCE RULES:
+- Cite ONLY patterns, sender claims, links, and urgency/financial cues actually present in the supplied message.
+- Do NOT fabricate email headers, SPF/DKIM results, or ML confidence scores when not provided.
+- In detailed_analysis.ml_prediction, state explicitly: "Unavailable — evaluated by Gemini semantic analysis without a local ML classifier."
+- In detailed_analysis.uncertainty_note, communicate clearly if the message is too short or lacks sender header/domain context to be definitive.
+
+EXTRACTED TEXT EVIDENCE:
+${JSON.stringify(evidence, null, 2)}
 
 The text to analyze is:
 """
 ${text}
 """`;
-  return await runAnalysis(prompt);
+
+  return await runAnalysis(
+    prompt,
+    'SMS/Email',
+    evidenceLines,
+    'Assessment is based on message text content only; full SMTP headers and carrier reputation were not verified.',
+  );
 };
 
 export const analyzeInstagramProfile = async (profile: InstagramProfile): Promise<AnalysisResult> => {
-    const prompt = `You are a social media analyst specializing in detecting fake and bot accounts. Your task is to analyze the following Instagram profile details and determine if it is likely a fake, bot, or genuine account.
+  const evidence = extractClientInstagramEvidence(profile);
+  const evidenceLines = Object.entries(evidence).map(([k, v]) => `${k}: ${JSON.stringify(v)}`);
+  const missingFields = (evidence.missing_optional_fields as string[]) || [];
+  const uncertainty =
+    missingFields.length > 0
+      ? `Optional profile fields (${missingFields.join(', ')}) were not provided; live Instagram API data was not fetched, so confidence is limited.`
+      : 'Analysis relies on user-submitted profile metrics without live Instagram platform verification.';
 
-Analyze these key areas:
-1.  **Username:** Does the username look auto-generated (e.g., random characters, excessive numbers)? Is it a generic name?
-2.  **Follower/Following Ratio:** Is the ratio suspicious? (e.g., following thousands with very few followers, or having thousands of followers with no posts).
-3.  **Bio:** Is the bio empty, generic, full of spam, or contains suspicious links? Does it seem authentic?
-4.  **Post Count:** Is the number of posts suspiciously low for the account's apparent age or follower count?
-5.  **Private Status:** While many genuine accounts are private, this can now sometimes be used to hide a lack of content on fake profiles.
+  const prompt = `You are a social media security analyst and Explainable AI (XAI) engine specializing in detecting fake, bot, or impersonation Instagram accounts.
+Classify the profile as "Safe" (likely genuine), "Suspicious" (red flags present), or "Phishing" (strong fake/bot/scam indicators), and provide a grounded XAI explanation.
 
-Based on your analysis of the provided data, classify the profile as "Safe" (likely a genuine user), "Suspicious" (has some red flags but could be real), or "Phishing" (has strong indicators of being a fake/bot/scam account). Provide a concise explanation for your classification, highlighting the specific red flags.
+STRICT EVIDENCE RULES:
+- Evaluate ONLY the provided profile fields below. Do NOT invent follower counts, post history, account age, or verification status if marked "Not provided".
+- In detailed_analysis.ml_prediction, state explicitly: "Unavailable — evaluated by Gemini behavioral/profile analysis without an ML classifier."
+- If optional fields are missing, clearly state the resulting uncertainty in detailed_analysis.uncertainty_note.
 
-**Profile to Analyze:**
-*   **Username:** \`@${profile.username}\`
-*   **Number of Posts:** ${profile.posts || 'Not Provided'}
-*   **Followers Count:** ${profile.followers || 'Not Provided'}
-*   **Following Count:** ${profile.following || 'Not Provided'}
-*   **Bio:** ${profile.bio ? `"""${profile.bio}"""` : 'Not Provided'}
-*   **Is Private Account:** ${profile.isPrivate ? 'Yes' : 'No'}
-`;
-    return await runAnalysis(prompt);
+EXTRACTED PROFILE EVIDENCE:
+${JSON.stringify(evidence, null, 2)}`;
+
+  return await runAnalysis(prompt, 'Instagram Profile', evidenceLines, uncertainty);
 };

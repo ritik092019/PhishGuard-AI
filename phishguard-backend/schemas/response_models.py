@@ -15,6 +15,7 @@ class PhishingResponse(BaseModel):
     features: Dict[str, Any]
     analysis_type: str
     timestamp: Optional[str] = None
+    xai: Optional[Dict[str, Any]] = None
     
     @validator('risk_score')
     def validate_risk_score(cls, v):

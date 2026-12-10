@@ -1,7 +1,9 @@
 import React, { useState, useCallback } from 'react';
 import { analyzeInstagramProfile } from '../services/geminiService';
+import { recordScanEvent } from '../services/dashboardService';
 import { AnalysisResult, DetectionStatus } from '../types';
 import ResultDisplay from './ResultDisplay';
+import { LaserScanOverlay } from './motion/LaserScanOverlay';
 
 const InstagramScanner: React.FC = () => {
   const [username, setUsername] = useState('');
@@ -35,6 +37,14 @@ const InstagramScanner: React.FC = () => {
     });
     setResult(analysisResult);
     setIsLoading(false);
+    void recordScanEvent({
+      scan_type: 'instagram',
+      source: 'web_instagram_scanner',
+      target: `@${trimmedUsername}`,
+      verdict: analysisResult.classification,
+      explanation: analysisResult.explanation,
+      details: { posts, followers, following, isPrivate, xai: analysisResult.xai },
+    });
   }, [username, posts, followers, following, bio, isPrivate]);
 
   const resultTitles = {
@@ -119,7 +129,17 @@ const InstagramScanner: React.FC = () => {
         </button>
       </div>
 
-      <ResultDisplay result={result} scannedValue={displayUsername} titles={resultTitles} />
+      {isLoading && (
+        <div className="mb-6">
+          <LaserScanOverlay
+            compact
+            title="Evaluating profile signals…"
+            subtitle="Checking follower ratios, bio patterns, and impersonation cues."
+          />
+        </div>
+      )}
+
+      <ResultDisplay result={result} scannedValue={displayUsername} titles={resultTitles} moduleName="Instagram Profile Scanner" scanType="instagram" />
     </div>
   );
 };

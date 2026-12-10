@@ -13,6 +13,7 @@ numpy==2.3.2
 pydantic==2.11.7
 pydantic_core==2.33.2
 python-dateutil==2.9.0.post0
+python-multipart==0.0.34
 python-whois==0.9.5
 regex==2025.7.34
 requests==2.32.4
@@ -27,3 +28,4 @@ typing-inspection==0.4.1
 typing_extensions==4.14.1
 urllib3==2.5.0
 uvicorn==0.35.0
+yara-python==4.5.4

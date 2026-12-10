@@ -1,12 +1,18 @@
 import { useState } from 'react';
+import { motion } from 'framer-motion';
 import { type AnalysisResult, DetectionStatus } from '../types';
+import { buildReportFromAnalysisResult } from '../services/pdfReportService';
+import { DownloadReportButton } from './DownloadReportButton';
 import { CheckCircleIcon, ExclamationTriangleIcon, NoSymbolIcon, ShieldCheckIcon } from './Icons';
+import { XAIExplanationSection } from './XAIExplanationSection';
 
 interface ResultDisplayProps {
   result: AnalysisResult | null;
   scannedValue: string;
   titles?: Partial<Record<DetectionStatus, string>>;
   urlDetails?: URL;
+  moduleName?: string;
+  scanType?: string;
 }
 
 const statusDisplay = {
@@ -16,7 +22,14 @@ const statusDisplay = {
   [DetectionStatus.ERROR]: { title: 'Analysis unavailable', tone: 'error', Icon: ExclamationTriangleIcon },
 };
 
-export default function ResultDisplay({ result, scannedValue, titles, urlDetails }: ResultDisplayProps) {
+export default function ResultDisplay({
+  result,
+  scannedValue,
+  titles,
+  urlDetails,
+  moduleName,
+  scanType,
+}: ResultDisplayProps) {
   const [copyStatus, setCopyStatus] = useState('');
 
   if (!result || result.classification === DetectionStatus.NONE) {
@@ -39,13 +52,53 @@ export default function ResultDisplay({ result, scannedValue, titles, urlDetails
   }
 
   return (
-    <article className="scan-result" data-tone={tone}>
+    <motion.article
+      className="scan-result"
+      data-tone={tone}
+      initial={{ opacity: 0, y: 8, scale: 0.985 }}
+      animate={{ opacity: 1, y: 0, scale: 1 }}
+      transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
+    >
       <header className="result-header">
-        <span className="verdict"><Icon aria-hidden="true" />{verdict}</span>
-        {canCopy && <button type="button" className="copy-button" onClick={copyReport}>Copy report</button>}
+        <motion.span
+          className="verdict"
+          initial={{ scale: 0.92 }}
+          animate={{ scale: 1 }}
+          transition={{ duration: 0.25 }}
+        >
+          <Icon aria-hidden="true" />
+          {verdict}
+        </motion.span>
+        <div className="flex flex-wrap items-center gap-2">
+          {result.classification !== DetectionStatus.ERROR && (
+            <DownloadReportButton
+              compact
+              getReportData={() =>
+                buildReportFromAnalysisResult({
+                  moduleName: moduleName || (urlDetails ? 'URL Scanner' : 'Security Scanner'),
+                  scanType: scanType || (urlDetails ? 'url' : 'scan'),
+                  source: 'OminiShield Web Scanner',
+                  target: scannedValue || '(input)',
+                  result,
+                  extraEvidence: urlDetails
+                    ? [
+                        { label: 'Hostname', value: urlDetails.hostname },
+                        { label: 'Protocol', value: urlDetails.protocol.slice(0, -1).toUpperCase() },
+                      ]
+                    : [],
+                })
+              }
+            />
+          )}
+          {canCopy && <button type="button" className="copy-button" onClick={copyReport}>Copy report</button>}
+        </div>
       </header>
       {displayValue && <p className="result-value">{displayValue}</p>}
-      <p className="result-explanation">{result.explanation}</p>
+      {result.xai ? (
+        <XAIExplanationSection xai={result.xai} />
+      ) : (
+        <p className="result-explanation">{result.explanation}</p>
+      )}
       {urlDetails && (
         <details className="link-details">
           <summary>Link details</summary>
@@ -57,6 +110,6 @@ export default function ResultDisplay({ result, scannedValue, titles, urlDetails
       )}
       {canOpen && <a className="copy-button result-link" href={scannedValue} target="_blank" rel="noopener noreferrer">Open link ↗</a>}
       {copyStatus && <p className="copy-status" role="status">{copyStatus}</p>}
-    </article>
+    </motion.article>
   );
 }

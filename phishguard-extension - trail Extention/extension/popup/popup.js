@@ -8,7 +8,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
     fetch("http://127.0.0.1:8000/analyze/url", {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: { "Content-Type": "application/json", "X-Scan-Source": "browser_extension_popup" },
       body: JSON.stringify({ url: currentUrl })
     })
     .then(res => {

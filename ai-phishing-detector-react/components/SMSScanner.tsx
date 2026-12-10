@@ -1,9 +1,11 @@
 import React, { useState, useCallback } from 'react';
 import { analyzeText } from '../services/geminiService';
+import { recordScanEvent } from '../services/dashboardService';
 import { analyzePhoneNumber } from '../services/geminiService';
 import { lookupPhoneNumber } from '../services/phoneLookupService';
 import { AnalysisResult, DetectionStatus } from '../types';
 import ResultDisplay from './ResultDisplay';
+import { LaserScanOverlay } from './motion/LaserScanOverlay';
 import { detectAndTranslate } from '../services/translationService';
 import { TranslationResult } from '../services/translationService';
 
@@ -61,6 +63,18 @@ if (!phoneNumber.trim()) {
     setPhoneInfo(phoneData);
 
     setIsLoading(false);
+    void recordScanEvent({
+      scan_type: 'sms',
+      source: 'web_sms_scanner',
+      target: text.trim().slice(0, 200),
+      verdict: analysisResult.classification,
+      explanation: analysisResult.explanation,
+      details: {
+        sender_number: phoneNumber,
+        detected_language: translation.detectedLanguage,
+        xai: analysisResult.xai,
+      },
+    });
   }, [text, phoneNumber]);
 
   return (
@@ -99,7 +113,17 @@ if (!phoneNumber.trim()) {
         </button>
       </div>
       
-      <ResultDisplay result={result} scannedValue={text} />
+      {isLoading && (
+        <div className="mb-6">
+          <LaserScanOverlay
+            compact
+            title="Inspecting SMS & sender context…"
+            subtitle="Checking urgency cues, suspicious links, and scam patterns."
+          />
+        </div>
+      )}
+
+      <ResultDisplay result={result} scannedValue={text} moduleName="SMS / Message Scanner" scanType="sms" />
 
       {phoneInfo && !phoneInfo.error && (
         <div className="mt-6 bg-gray-800 p-4 rounded-lg text-white">

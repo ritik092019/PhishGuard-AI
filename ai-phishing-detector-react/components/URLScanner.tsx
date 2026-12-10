@@ -1,7 +1,9 @@
 import { type FormEvent, useRef, useState } from 'react';
 import { analyzeUrl } from '../services/geminiService';
+import { recordScanEvent } from '../services/dashboardService';
 import { type AnalysisResult, DetectionStatus } from '../types';
 import { InformationCircleIcon, ShieldCheckIcon } from './Icons';
+import { LaserScanOverlay } from './motion/LaserScanOverlay';
 import ResultDisplay from './ResultDisplay';
 
 const exampleUrl = 'https://example.com/';
@@ -65,6 +67,14 @@ export default function URLScanner({ embedded = false }: { embedded?: boolean })
       const result = await analyzeUrl(url.href);
       const completed = { url, result };
       setScan(completed);
+      void recordScanEvent({
+        scan_type: 'url',
+        source: 'web_url_scanner',
+        target: url.href,
+        verdict: result.classification,
+        explanation: result.explanation,
+        details: { hostname: url.hostname, protocol: url.protocol, xai: result.xai },
+      });
       if (result.classification !== DetectionStatus.ERROR && result.classification !== DetectionStatus.NONE) {
         setRecentScans(previous => [
           completed,
@@ -125,14 +135,20 @@ export default function URLScanner({ embedded = false }: { embedded?: boolean })
           <span className="report-state" data-state={reportState}><i aria-hidden="true" />{reportLabels[reportState]}</span>
         </div>
         <div aria-live="polite">
-          {scan ? (
-            <ResultDisplay key={scan.url.href} result={scan.result} scannedValue={scan.url.href} urlDetails={scan.url} />
+          {pending ? (
+            <LaserScanOverlay
+              compact
+              title="Scanning URL indicators…"
+              subtitle="Inspecting domain structure, keywords, and AI signals."
+            />
+          ) : scan ? (
+            <ResultDisplay key={scan.url.href} result={scan.result} scannedValue={scan.url.href} urlDetails={scan.url} moduleName="URL Scanner" scanType="url" />
           ) : (
             <div className="report-empty" data-state={reportState}>
-              <span className={pending ? 'loading-icon' : 'empty-icon'} aria-hidden="true">{!pending && <InformationCircleIcon />}</span>
+              <span className="empty-icon" aria-hidden="true"><InformationCircleIcon /></span>
               <div>
-                <strong>{pending ? 'Checking the link…' : 'No scan yet'}</strong>
-                <p>{pending ? 'The verdict will appear when analysis is complete.' : 'Scan a link to see its verdict, explanation, and details.'}</p>
+                <strong>No scan yet</strong>
+                <p>Scan a link to see its verdict, explanation, and details.</p>
               </div>
             </div>
           )}

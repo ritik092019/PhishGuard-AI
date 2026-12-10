@@ -61,7 +61,7 @@ const TextScanner: React.FC = () => {
         </button>
       </div>
       
-      <ResultDisplay result={result} scannedValue={text} />
+      <ResultDisplay result={result} scannedValue={text} moduleName="SMS & Email Scanner" scanType="text" />
     </div>
   );
 };

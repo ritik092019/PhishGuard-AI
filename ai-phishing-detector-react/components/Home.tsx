@@ -1,5 +1,6 @@
 import { type AnimationEvent, useRef } from 'react';
 import { Link } from 'react-router-dom';
+import { motion } from 'framer-motion';
 import { EnvelopeIcon, InstagramIcon, MalwareIcon, QrCodeIcon, ShieldCheckIcon } from './Icons';
 import URLScanner from './URLScanner';
 
@@ -45,23 +46,40 @@ export default function Home() {
         <div className="hero-art" aria-hidden="true">
           <div className="radar">
             <span className="radar-sweep" onAnimationStart={placeSignal} onAnimationIteration={placeSignal} />
+            <span className="radar-scan-line" />
             <span className="radar-signal" ref={signalRef}><MalwareIcon /></span>
-            <span className="radar-center"><ShieldCheckIcon /></span>
+            <span className="radar-center shield-pulse-badge"><ShieldCheckIcon /></span>
           </div>
         </div>
       </section>
       <URLScanner embedded />
       <section className="tool-section" aria-labelledby="other-tools">
         <h2 id="other-tools">Explore other tools</h2>
-        <div className="tool-grid">
+        <motion.div
+          className="tool-grid"
+          initial="hidden"
+          animate="show"
+          variants={{
+            hidden: {},
+            show: { transition: { staggerChildren: 0.07 } },
+          }}
+        >
           {tools.map(({ path, title, description, Icon }) => (
-            <Link className="tool-card" to={path} key={path}>
-              <Icon aria-hidden="true" />
-              <span><strong>{title}</strong><small>{description}</small></span>
-              <span className="tool-arrow" aria-hidden="true">↗</span>
-            </Link>
+            <motion.div
+              key={path}
+              variants={{
+                hidden: { opacity: 0, y: 10 },
+                show: { opacity: 1, y: 0, transition: { duration: 0.25 } },
+              }}
+            >
+              <Link className="tool-card" to={path}>
+                <Icon aria-hidden="true" />
+                <span><strong>{title}</strong><small>{description}</small></span>
+                <span className="tool-arrow" aria-hidden="true">↗</span>
+              </Link>
+            </motion.div>
           ))}
-        </div>
+        </motion.div>
       </section>
       <footer className="workspace-footer">OminiShield <span>·</span> Phishing detection tools</footer>
     </div>

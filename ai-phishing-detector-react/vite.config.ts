@@ -1,4 +1,5 @@
 import path from 'path';
+import { request as httpRequest } from 'node:http';
 import { request } from 'node:https';
 import { defineConfig, loadEnv, type Connect, type Plugin } from 'vite';
 import { GEMINI_MODEL } from './services/geminiModel';
@@ -61,10 +62,54 @@ function geminiProxy(apiKey: string | undefined): Plugin {
   };
 }
 
+function backendProxy(backendUrl: string): Plugin {
+  const middleware: Connect.NextHandleFunction = (req, res, next) => {
+    const url = new URL(req.url ?? '/', 'http://localhost');
+    if (!url.pathname.startsWith('/api/dashboard') && !url.pathname.startsWith('/api/scan-file')) {
+      return next();
+    }
+
+    const target = new URL(`${url.pathname}${url.search}`, backendUrl);
+    const headers: Record<string, string | string[] | undefined> = { ...req.headers };
+    delete headers.host;
+
+    const proxy = httpRequest(
+      target,
+      { method: req.method, headers, timeout: 35_000 },
+      (response) => {
+        res.writeHead(response.statusCode ?? 502, response.headers);
+        response.pipe(res);
+      },
+    );
+    proxy.on('timeout', () => proxy.destroy(new Error('Backend API timed out')));
+    proxy.on('error', () => {
+      if (res.headersSent) {
+        res.destroy();
+        return;
+      }
+      res.writeHead(503, { 'content-type': 'application/json' });
+      res.end(JSON.stringify({ detail: 'PhishGuard backend service is unavailable.' }));
+    });
+    res.on('close', () => proxy.destroy());
+    req.pipe(proxy);
+  };
+
+  return {
+    name: 'backend-proxy',
+    configureServer(server) {
+      server.middlewares.use(middleware);
+    },
+    configurePreviewServer(server) {
+      server.middlewares.use(middleware);
+    },
+  };
+}
+
 export default defineConfig(({ mode }) => {
     const env = loadEnv(mode, '.', '');
+    const backendUrl = env.VITE_BACKEND_URL || 'http://127.0.0.1:5000';
     return {
-      plugins: [geminiProxy(env.GEMINI_API_KEY)],
+      plugins: [geminiProxy(env.GEMINI_API_KEY), backendProxy(backendUrl)],
       resolve: {
         alias: {
           '@': path.resolve(__dirname, '.'),

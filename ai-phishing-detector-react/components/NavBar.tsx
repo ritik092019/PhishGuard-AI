@@ -28,7 +28,7 @@ export default function NavBar() {
     <header className="topbar">
       <div className="shell topbar-inner">
         <Link className="brand" to="/">
-          <span className="brand-icon"><ShieldCheckIcon aria-hidden="true" /></span>
+          <span className="brand-icon shield-pulse-badge"><ShieldCheckIcon aria-hidden="true" /></span>
           OminiShield
         </Link>
         <nav aria-label="Main navigation" className="primary-nav">

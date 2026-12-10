@@ -16,6 +16,9 @@ from utils.url_analyzer import URLAnalyzer
 from utils.text_processor import TextProcessor
 from utils.feature_extractor import FeatureExtractor
 from config.settings import get_settings
+from dashboard_router import router as dashboard_router, dashboard_store
+from file_scanner_router import router as file_scanner_router
+from xai_engine import generate_xai_explanation
 
 from fastapi import Request
 
@@ -82,12 +85,16 @@ app.add_middleware(
     CORSMiddleware,
     allow_origins=[
         "http://localhost:5173", 
-        "http://127.0.0.1:5173"
+        "http://127.0.0.1:5173",
+        "http://localhost:4173",
+        "http://127.0.0.1:4173"
     ],
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
 )
+app.include_router(dashboard_router)
+app.include_router(file_scanner_router)
 # Initialize services
 phishing_service = PhishingDetectionService()
 url_analyzer = URLAnalyzer()
@@ -99,11 +106,83 @@ async def startup_event():
     """Initialize services on startup"""
     logger.info("Starting Phishing Detection API...")
     try:
+        dashboard_store.init_db()
         await phishing_service.initialize()
         logger.info("Phishing detection models loaded successfully")
     except Exception as e:
         logger.error(f"Failed to initialize services: {e}")
         raise
+
+
+def _build_api_xai(
+    scan_type: str,
+    target: str,
+    prediction: dict,
+    features: dict,
+    reasoning: list,
+) -> dict:
+    is_phishing = bool(prediction.get("is_phishing"))
+    risk_pct = round(float(prediction.get("risk_score", 0.0)) * 100.0, 1)
+    conf_pct = round(float(prediction.get("confidence", 0.0)) * 100.0, 1)
+    verdict = "Phishing" if is_phishing else ("Suspicious" if risk_pct >= 40.0 else "Safe")
+
+    evidence = {
+        "scan_type": scan_type,
+        "target": target,
+        "verdict": verdict,
+        "risk_score": risk_pct,
+        "confidence": conf_pct,
+        "ml_prediction": f"Classifier predicted {'Phishing' if is_phishing else 'Legitimate'} ({conf_pct}% confidence, risk {risk_pct}/100).",
+        "detected_threats": reasoning if is_phishing else [],
+        "suspicious_indicators": reasoning,
+        "supporting_evidence": [f"{k}: {v}" for k, v in list(features.items())[:12]],
+        "rule_based_and_intel": reasoning,
+        "risk_score_factors": [
+            f"Classifier probability output: {risk_pct}/100",
+            f"Extracted feature count: {len(features)}",
+        ],
+        "uncertainty_note": (
+            "Prototype classifier in phishguard-backend is trained on baseline synthetic vectors; treat heuristic/feature indicators as primary signals."
+        ),
+    }
+    return generate_xai_explanation(evidence)
+
+
+def _record_api_scan(
+    scan_type: str,
+    target: str,
+    prediction: dict,
+    features: dict,
+    reasoning: list,
+    xai: Optional[dict] = None,
+) -> None:
+    """Persist API scan results for the Security Dashboard without affecting API responses."""
+    try:
+        is_phishing = bool(prediction.get("is_phishing"))
+        risk = float(prediction.get("risk_score", 0.0))
+        if is_phishing:
+            verdict = "Phishing"
+        elif risk >= 0.4:
+            verdict = "Suspicious"
+        else:
+            verdict = "Safe"
+        details_payload = dict(features)
+        if xai:
+            details_payload["xai"] = xai
+        dashboard_store.record_scan_event({
+            "scan_type": scan_type,
+            "source": "api_backend",
+            "target": target,
+            "verdict": verdict,
+            "is_phishing": is_phishing,
+            "risk_score": risk * 100.0,
+            "confidence": float(prediction.get("confidence", 0.0)) * 100.0,
+            "indicators": reasoning,
+            "explanation": xai.get("short_description", "") if xai else (" ".join(reasoning) if reasoning else ""),
+            "details": details_payload,
+        })
+    except Exception as exc:
+        logger.warning(f"Failed to persist {scan_type} scan event: {exc}")
 import datetime
 @app.get("/")
 async def root():
@@ -135,6 +214,8 @@ async def analyze_url(request: URLRequest):
         # Ensure reasoning is always a list
         reasoning = prediction.get("reasoning") or []
 
+        xai = _build_api_xai("url", url_str, prediction, url_features, reasoning)
+
         # Construct response
         response = PhishingResponse(
             is_phishing=prediction["is_phishing"],
@@ -142,10 +223,12 @@ async def analyze_url(request: URLRequest):
             confidence=prediction["confidence"],
             reasoning=reasoning,
             features=url_features,
-            analysis_type="url"
+            analysis_type="url",
+            xai=xai,
         )
 
         logger.info(f"URL analysis completed. Risk score: {prediction['risk_score']}")
+        _record_api_scan("url", url_str, prediction, url_features, reasoning, xai)
         return response
 
     except Exception as e:
@@ -182,6 +265,8 @@ async def analyze_sms(request: SMSRequest):
         # Get prediction from model
         prediction = await phishing_service.predict_sms_phishing(text_features)
         
+        xai = _build_api_xai("sms", request.text, prediction, text_features, prediction["reasoning"])
+
         # Format response
         response = PhishingResponse(
             is_phishing=prediction["is_phishing"],
@@ -189,10 +274,12 @@ async def analyze_sms(request: SMSRequest):
             confidence=prediction["confidence"],
             reasoning=prediction["reasoning"],
             features=text_features,
-            analysis_type="sms"
+            analysis_type="sms",
+            xai=xai,
         )
         
         logger.info(f"SMS analysis completed. Risk score: {prediction['risk_score']}")
+        _record_api_scan("sms", request.text, prediction, text_features, prediction["reasoning"], xai)
         return response
         
     except Exception as e:
@@ -231,6 +318,14 @@ async def analyze_email(request: EmailRequest):
         # Get prediction from model
         prediction = await phishing_service.predict_email_phishing(email_features)
         
+        xai = _build_api_xai(
+            "email",
+            f"{request.subject} ({request.sender_email})",
+            prediction,
+            email_features,
+            prediction["reasoning"],
+        )
+
         # Format response
         response = PhishingResponse(
             is_phishing=prediction["is_phishing"],
@@ -238,10 +333,12 @@ async def analyze_email(request: EmailRequest):
             confidence=prediction["confidence"],
             reasoning=prediction["reasoning"],
             features=email_features,
-            analysis_type="email"
+            analysis_type="email",
+            xai=xai,
         )
         
         logger.info(f"Email analysis completed. Risk score: {prediction['risk_score']}")
+        _record_api_scan("email", f"{request.subject} ({request.sender_email})", prediction, email_features, prediction["reasoning"], xai)
         return response
         
     except Exception as e:
@@ -281,6 +378,8 @@ async def analyze_qr(request: QRRequest):
         # Get prediction from model
         prediction = await phishing_service.predict_qr_phishing(combined_features)
         
+        xai = _build_api_xai("qr", str(request.decoded_url), prediction, combined_features, prediction["reasoning"])
+
         # Format response
         response = PhishingResponse(
             is_phishing=prediction["is_phishing"],
@@ -288,10 +387,12 @@ async def analyze_qr(request: QRRequest):
             confidence=prediction["confidence"],
             reasoning=prediction["reasoning"],
             features=combined_features,
-            analysis_type="qr"
+            analysis_type="qr",
+            xai=xai,
         )
         
         logger.info(f"QR analysis completed. Risk score: {prediction['risk_score']}")
+        _record_api_scan("qr", str(request.decoded_url), prediction, combined_features, prediction["reasoning"], xai)
         return response
         
     except Exception as e:
