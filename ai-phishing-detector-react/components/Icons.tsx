@@ -12,6 +12,26 @@ export const ShieldCheckIcon = (props: React.SVGProps<SVGSVGElement>) => (
   </svg>
 );
 
+export const MalwareIcon = (props: React.SVGProps<SVGSVGElement>) => (
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" {...props}>
+    <path d="M9 8V7a3 3 0 0 1 6 0v1M10 4.5 8 2.5m6 2 2-2M7 10 4 8m3 6H3m4.5 4L4 21m13-11 3-2m-3 6h4m-4.5 4 3.5 3M12 12v8" />
+    <rect x="7" y="8" width="10" height="12" rx="5" />
+  </svg>
+);
+
+export const SunIcon = (props: React.SVGProps<SVGSVGElement>) => (
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.7} strokeLinecap="round" {...props}>
+    <circle cx="12" cy="12" r="4" />
+    <path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5" />
+  </svg>
+);
+
+export const MoonIcon = (props: React.SVGProps<SVGSVGElement>) => (
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.7} strokeLinecap="round" strokeLinejoin="round" {...props}>
+    <path d="M20.8 15.1A9 9 0 0 1 8.9 3.2 9 9 0 1 0 20.8 15.1Z" />
+  </svg>
+);
+
 export const QrCodeIcon = (props: React.SVGProps<SVGSVGElement>) => (
   <svg xmlns="http://www.w3.org/2000/svg" className="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" {...props}>
     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v1m6 11h-1m-1 6v-1M4 12H3m1-6h1M4 4l1 1m14 14l1 1M4 20h16v-2H4v2zM4 8h2V6H4v2zm4 0h2V6H8v2zm4 0h2V6h-2v2zm4-4v2h2V4h-2zM8 16h2v-2H8v2zm4 0h2v-2h-2v2z" />

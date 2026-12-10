@@ -1,91 +1,62 @@
-import React from 'react';
-import { AnalysisResult, DetectionStatus } from '../types';
-import { CheckCircleIcon, ExclamationTriangleIcon, NoSymbolIcon, SparklesIcon } from './Icons';
+import { useState } from 'react';
+import { type AnalysisResult, DetectionStatus } from '../types';
+import { CheckCircleIcon, ExclamationTriangleIcon, NoSymbolIcon, ShieldCheckIcon } from './Icons';
 
 interface ResultDisplayProps {
   result: AnalysisResult | null;
   scannedValue: string;
-  titles?: {
-      [key in DetectionStatus]?: string;
-  };
+  titles?: Partial<Record<DetectionStatus, string>>;
+  urlDetails?: URL;
 }
 
-const ResultDisplay: React.FC<ResultDisplayProps> = ({ result, scannedValue, titles }) => {
-  if (!result || result.classification === DetectionStatus.NONE) {
-    return (
-      <div className="text-center p-8 bg-gray-800 rounded-xl">
-        <SparklesIcon className="mx-auto h-12 w-12 text-gray-500" />
-        <p className="mt-4 text-gray-400">Ready to scan. Enter content to begin.</p>
-      </div>
-    );
-  }
-  
-  const defaultTitles = {
-    [DetectionStatus.SAFE]: 'Safe',
-    [DetectionStatus.SUSPICIOUS]: 'Suspicious',
-    [DetectionStatus.PHISHING]: 'Phishing Detected',
-    [DetectionStatus.ERROR]: 'Analysis Error',
-    [DetectionStatus.NONE]: '',
-  }
-
-  const resultStyles = {
-    [DetectionStatus.SAFE]: {
-      icon: <CheckCircleIcon className="text-green-400" />,
-      bgColor: 'bg-green-500/10',
-      borderColor: 'border-green-400/50',
-      textColor: 'text-green-300',
-      title: titles?.[DetectionStatus.SAFE] || defaultTitles[DetectionStatus.SAFE],
-    },
-    [DetectionStatus.SUSPICIOUS]: {
-      icon: <ExclamationTriangleIcon className="text-yellow-400" />,
-      bgColor: 'bg-yellow-500/10',
-      borderColor: 'border-yellow-400/50',
-      textColor: 'text-yellow-300',
-      title: titles?.[DetectionStatus.SUSPICIOUS] || defaultTitles[DetectionStatus.SUSPICIOUS],
-    },
-    [DetectionStatus.PHISHING]: {
-      icon: <NoSymbolIcon className="text-red-400" />,
-      bgColor: 'bg-red-500/10',
-      borderColor: 'border-red-400/50',
-      textColor: 'text-red-300',
-      title: titles?.[DetectionStatus.PHISHING] || defaultTitles[DetectionStatus.PHISHING],
-    },
-    [DetectionStatus.ERROR]: {
-      icon: <ExclamationTriangleIcon className="text-gray-400" />,
-      bgColor: 'bg-gray-700/20',
-      borderColor: 'border-gray-600/50',
-      textColor: 'text-gray-300',
-      title: titles?.[DetectionStatus.ERROR] || defaultTitles[DetectionStatus.ERROR],
-    },
-    [DetectionStatus.NONE]: { icon: null, bgColor: '', textColor: '', title: '' },
-  };
-
-  const currentStyle = resultStyles[result.classification];
-  const displayValue = scannedValue.length > 150 ? `${scannedValue.substring(0, 147)}...` : scannedValue;
-  const isUrl = scannedValue && (scannedValue.startsWith('http://') || scannedValue.startsWith('https://'));
-
-  return (
-    <div className={`p-6 rounded-xl border ${currentStyle.bgColor} ${currentStyle.borderColor} transition-all duration-300`}>
-      <div className="flex flex-col md:flex-row items-center gap-4">
-        {currentStyle.icon}
-        <div className="text-center md:text-left overflow-hidden">
-          <h3 className={`text-2xl font-bold ${currentStyle.textColor}`}>{currentStyle.title}</h3>
-          {scannedValue && <p className="text-gray-300 font-mono break-all mt-1">{displayValue}</p>}
-        </div>
-      </div>
-      <p className="mt-4 text-gray-400">{result.explanation}</p>
-      {result.classification === DetectionStatus.SAFE && isUrl && (
-        <a 
-          href={scannedValue} 
-          target="_blank" 
-          rel="noopener noreferrer" 
-          className="mt-4 inline-block bg-blue-600 hover:bg-blue-700 text-white font-bold py-2 px-4 rounded-lg transition-colors"
-        >
-          Open Link Safely
-        </a>
-      )}
-    </div>
-  );
+const statusDisplay = {
+  [DetectionStatus.SAFE]: { title: 'Safe', tone: 'safe', Icon: CheckCircleIcon },
+  [DetectionStatus.SUSPICIOUS]: { title: 'Suspicious', tone: 'caution', Icon: ExclamationTriangleIcon },
+  [DetectionStatus.PHISHING]: { title: 'Phishing detected', tone: 'danger', Icon: NoSymbolIcon },
+  [DetectionStatus.ERROR]: { title: 'Analysis unavailable', tone: 'error', Icon: ExclamationTriangleIcon },
 };
 
-export default ResultDisplay;
+export default function ResultDisplay({ result, scannedValue, titles, urlDetails }: ResultDisplayProps) {
+  const [copyStatus, setCopyStatus] = useState('');
+
+  if (!result || result.classification === DetectionStatus.NONE) {
+    return <div className="result-placeholder"><ShieldCheckIcon aria-hidden="true" /> Ready to scan</div>;
+  }
+
+  const { Icon, tone, title } = statusDisplay[result.classification];
+  const verdict = titles?.[result.classification] || title;
+  const canOpen = !urlDetails && result.classification === DetectionStatus.SAFE && /^https?:\/\//i.test(scannedValue);
+  const canCopy = urlDetails && result.classification !== DetectionStatus.ERROR;
+  const displayValue = urlDetails || scannedValue.length <= 150 ? scannedValue : scannedValue.slice(0, 147) + '…';
+
+  async function copyReport() {
+    try {
+      await navigator.clipboard.writeText([verdict, scannedValue, result?.explanation].filter(Boolean).join('\n'));
+      setCopyStatus('Report copied');
+    } catch {
+      setCopyStatus('Could not copy. Select the report text to copy it.');
+    }
+  }
+
+  return (
+    <article className="scan-result" data-tone={tone}>
+      <header className="result-header">
+        <span className="verdict"><Icon aria-hidden="true" />{verdict}</span>
+        {canCopy && <button type="button" className="copy-button" onClick={copyReport}>Copy report</button>}
+      </header>
+      {displayValue && <p className="result-value">{displayValue}</p>}
+      <p className="result-explanation">{result.explanation}</p>
+      {urlDetails && (
+        <details className="link-details">
+          <summary>Link details</summary>
+          <dl>
+            <div><dt>Hostname</dt><dd>{urlDetails.hostname}</dd></div>
+            <div><dt>Protocol</dt><dd>{urlDetails.protocol.slice(0, -1).toUpperCase()}</dd></div>
+          </dl>
+        </details>
+      )}
+      {canOpen && <a className="copy-button result-link" href={scannedValue} target="_blank" rel="noopener noreferrer">Open link ↗</a>}
+      {copyStatus && <p className="copy-status" role="status">{copyStatus}</p>}
+    </article>
+  );
+}

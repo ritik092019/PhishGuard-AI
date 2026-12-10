@@ -1,67 +1,69 @@
-import React from 'react';
-import { useNavigate, Link } from 'react-router-dom';
-import FeatureCard from './FeatureCard';
-import { ShieldCheckIcon, QrCodeIcon, EnvelopeIcon, AiAssistantIcon } from './Icons';
+import { type AnimationEvent, useRef } from 'react';
+import { Link } from 'react-router-dom';
+import { EnvelopeIcon, InstagramIcon, MalwareIcon, QrCodeIcon, ShieldCheckIcon } from './Icons';
+import URLScanner from './URLScanner';
 
-const Home: React.FC = () => {
-  const navigate = useNavigate();
+const tools = [
+  { path: '/qr-scanner', title: 'QR code scanner', description: 'Upload a QR image and check where it leads.', Icon: QrCodeIcon },
+  { path: '/text-scanner', title: 'Message scanner', description: 'Look for scam indicators in an SMS or email.', Icon: EnvelopeIcon },
+  { path: '/instagram-scanner', title: 'Instagram scanner', description: 'Review a profile for signs of impersonation or spam.', Icon: InstagramIcon },
+];
+
+export default function Home() {
+  const signalRef = useRef<HTMLSpanElement>(null);
+
+  function placeSignal(event: AnimationEvent<HTMLSpanElement>) {
+    const signal = signalRef.current;
+    const timing = event.currentTarget.getAnimations()[0]?.effect?.getComputedTiming();
+    if (!signal || typeof timing?.duration !== 'number') return;
+
+    // Leave room at the end of the rotation for the full one-second reveal.
+    const visibleFor = 1000;
+    const angleFraction = .08 + Math.random() * (1 - visibleFor / timing.duration - .16);
+    const angle = 2 * Math.PI * angleFraction;
+    const radius = 24 + Math.random() * 19;
+    const timeUntilPass = (angleFraction - (timing.progress ?? 0)) * timing.duration;
+
+    signal.getAnimations().forEach(animation => animation.cancel());
+    signal.style.left = `${50 + Math.sin(angle) * radius}%`;
+    signal.style.top = `${50 - Math.cos(angle) * radius}%`;
+    signal.animate([
+      { opacity: 1, transform: 'scale(1.22)' },
+      { opacity: 1, transform: 'scale(1)', offset: .2 },
+      { opacity: 1, transform: 'scale(1)', offset: .58 },
+      { opacity: 0, transform: 'scale(1)' },
+    ], { delay: Math.max(0, timeUntilPass), duration: visibleFor });
+  }
 
   return (
-    <div className="min-h-screen p-4 md:p-8">
-      <div className="text-center pt-16 pb-24">
-        <div className="relative inline-block">
-            <div className="absolute -inset-1 bg-gradient-to-r from-blue-600 to-purple-600 rounded-full blur-lg opacity-75"></div>
-            <h1 className="relative text-5xl md:text-6xl font-extrabold tracking-tight text-white">
-              OminiShield
-            </h1>
+    <div className="shell workspace">
+      <section className="hero">
+        <div className="hero-content">
+          <h1>Check a link<br /><span>before you click.</span></h1>
+          <p>Scan a URL for phishing indicators and see what informed the verdict.</p>
         </div>
-        <p className="mt-6 max-w-3xl mx-auto text-lg text-gray-300">
-          Your all-in-one solution to detect online threats. Analyze URLs, QR codes, messages, and get expert advice from our AI assistant.
-        </p>
-        <button
-          onClick={() => navigate('/url-scanner')}
-          className="mt-8 px-8 py-3 bg-blue-600 text-white font-bold rounded-full hover:bg-blue-700 transition-transform hover:scale-105"
-        >
-          Start Scanning
-        </button>
-      </div>
-
-      <div className="max-w-7xl mx-auto grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-8">
-        <Link to="/url-scanner" className="block h-full">
-          <FeatureCard
-            icon={<ShieldCheckIcon className="w-12 h-12" />}
-            title="Real-Time URL Detection"
-            description="Analyze suspicious URLs instantly to prevent credential theft and malware."
-          />
-        </Link>
-        <Link to="/qr-scanner" className="block h-full">
-          <FeatureCard
-            icon={<QrCodeIcon className="w-12 h-12" />}
-            title="QR Code Protection"
-            description="Scan QR codes by uploading an image before they open dangerous links on your device."
-          />
-        </Link>
-        <Link to="/text-scanner" className="block h-full">
-          <FeatureCard
-            icon={<EnvelopeIcon className="w-12 h-12" />}
-            title="SMS & Email Analysis"
-            description="Paste suspicious messages to check for red flags and hidden scams."
-          />
-        </Link>
-        <Link to="/chatbot" className="block h-full">
-            <FeatureCard
-              icon={<AiAssistantIcon className="w-12 h-12" />}
-              title="AI Security Assistant"
-              description="Ask our AI about online security, identifying scams, and best practices to stay safe."
-            />
-        </Link>
-      </div>
-
-      <footer className="text-center text-gray-500 mt-24 pb-20">
-        <p>Phishing Detector v1.1.0</p>
-      </footer>
+        <div className="hero-art" aria-hidden="true">
+          <div className="radar">
+            <span className="radar-sweep" onAnimationStart={placeSignal} onAnimationIteration={placeSignal} />
+            <span className="radar-signal" ref={signalRef}><MalwareIcon /></span>
+            <span className="radar-center"><ShieldCheckIcon /></span>
+          </div>
+        </div>
+      </section>
+      <URLScanner embedded />
+      <section className="tool-section" aria-labelledby="other-tools">
+        <h2 id="other-tools">Explore other tools</h2>
+        <div className="tool-grid">
+          {tools.map(({ path, title, description, Icon }) => (
+            <Link className="tool-card" to={path} key={path}>
+              <Icon aria-hidden="true" />
+              <span><strong>{title}</strong><small>{description}</small></span>
+              <span className="tool-arrow" aria-hidden="true">↗</span>
+            </Link>
+          ))}
+        </div>
+      </section>
+      <footer className="workspace-footer">OminiShield <span>·</span> Phishing detection tools</footer>
     </div>
   );
-};
-
-export default Home;
+}

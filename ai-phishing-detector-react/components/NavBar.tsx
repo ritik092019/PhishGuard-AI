@@ -1,29 +1,54 @@
-
-import React from 'react';
-import { NavLink } from 'react-router-dom';
+import { useLayoutEffect, useState } from 'react';
+import { Link, NavLink } from 'react-router-dom';
 import { NAV_ITEMS } from '../constants';
+import { MoonIcon, ShieldCheckIcon, SparklesIcon, SunIcon } from './Icons';
 
-const NavBar: React.FC = () => {
+const themeStorageKey = 'ominishield-theme';
+
+export default function NavBar() {
+  const [theme, setTheme] = useState<'light' | 'dark'>(() => {
+    try {
+      return localStorage.getItem(themeStorageKey) === 'light' ? 'light' : 'dark';
+    } catch {
+      return 'dark';
+    }
+  });
+  const nextTheme = theme === 'dark' ? 'light' : 'dark';
+
+  useLayoutEffect(() => {
+    document.documentElement.dataset.theme = theme;
+    try {
+      localStorage.setItem(themeStorageKey, theme);
+    } catch {
+      // The current theme still works when storage is unavailable.
+    }
+  }, [theme]);
+
   return (
-    <nav className="fixed bottom-0 left-0 right-0 bg-gray-900/80 backdrop-blur-sm border-t border-gray-700">
-      <div className="max-w-5xl mx-auto flex justify-around">
-        {NAV_ITEMS.map((item) => (
-          <NavLink
-            key={item.path}
-            to={item.path}
-            className={({ isActive }) =>
-              `flex flex-col items-center justify-center text-center p-3 w-full transition-colors duration-200 ${
-                isActive ? 'text-blue-400' : 'text-gray-400 hover:text-white'
-              }`
-            }
-          >
-            <item.icon className="h-6 w-6 mb-1" />
-            <span className="text-xs font-medium">{item.label}</span>
+    <header className="topbar">
+      <div className="shell topbar-inner">
+        <Link className="brand" to="/">
+          <span className="brand-icon"><ShieldCheckIcon aria-hidden="true" /></span>
+          OminiShield
+        </Link>
+        <nav aria-label="Main navigation" className="primary-nav">
+          {NAV_ITEMS.filter(item => item.path !== '/chatbot').map(item => (
+            <NavLink key={item.path} to={item.path} end className="nav-link">
+              {item.label}
+            </NavLink>
+          ))}
+        </nav>
+        <div className="topbar-actions">
+          <NavLink to="/chatbot" className="assistant-link">
+            <SparklesIcon aria-hidden="true" />
+            AI Assistant
           </NavLink>
-        ))}
+          <button type="button" className="theme-toggle" aria-label={`Switch to ${nextTheme} mode`}
+            title={`Switch to ${nextTheme} mode`} onClick={() => setTheme(nextTheme)}>
+            {theme === 'dark' ? <SunIcon aria-hidden="true" /> : <MoonIcon aria-hidden="true" />}
+          </button>
+        </div>
       </div>
-    </nav>
+    </header>
   );
-};
-
-export default NavBar;
+}
