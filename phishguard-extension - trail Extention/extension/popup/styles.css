@@ -1,11 +1,93 @@
-
+* { box-sizing: border-box; }
 body {
-  font-family: Arial, sans-serif;
-  text-align: center;
-  width: 300px;
-  padding: 10px;
+  margin: 0;
+  width: 360px;
+  background: #0b0d0c;
+  color: #f1f5f1;
+  font-family: system-ui, -apple-system, sans-serif;
+  font-size: 13px;
 }
-button {
-  padding: 10px 20px;
-  margin-top: 20px;
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 14px;
+  background: #121613;
+  border-bottom: 1px solid #2a332d;
+}
+.brand { display: flex; align-items: center; gap: 9px; }
+.shield {
+  width: 30px; height: 30px; display: grid; place-items: center;
+  background: #1c2c21; border: 1px solid #334b3a; border-radius: 8px;
+}
+.brand small { display: block; font-size: 11px; color: #a2aea5; }
+.tabs { display: flex; gap: 4px; }
+.tab {
+  background: transparent; border: 1px solid transparent; color: #a2aea5;
+  padding: 5px 9px; border-radius: 6px; font-size: 12px; font-weight: 600; cursor: pointer;
+}
+.tab.active { background: #1c241e; border-color: #2a332d; color: #a1f0b6; }
+.panel { padding: 14px; }
+.hidden { display: none; }
+.verdict-card {
+  background: #121613; border: 1px solid #2a332d; border-radius: 11px; padding: 12px;
+}
+.verdict-row { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
+.badge {
+  padding: 3px 9px; border-radius: 999px; font-size: 11px; font-weight: 700;
+  background: #1f2937; color: #e5e7eb; border: 1px solid #374151;
+}
+.badge.safe { background: rgba(34,197,94,0.15); color: #86efac; border-color: rgba(34,197,94,0.4); }
+.badge.suspicious { background: rgba(245,158,11,0.16); color: #fcd34d; border-color: rgba(245,158,11,0.4); }
+.badge.malicious { background: rgba(239,68,68,0.16); color: #fca5a5; border-color: rgba(239,68,68,0.4); }
+.score { font-weight: 700; font-size: 14px; }
+.url-box {
+  font-family: ui-monospace, Consolas, monospace; font-size: 11px; color: #a2aea5;
+  background: #0d110e; border: 1px solid #2a332d; border-radius: 6px; padding: 6px 8px;
+  word-break: break-all; max-height: 54px; overflow: hidden;
+}
+.desc { margin: 9px 0 0; line-height: 1.45; color: #d6ded8; font-size: 12px; }
+.evidence-box {
+  margin-top: 10px; background: #121613; border: 1px solid #2a332d; border-radius: 9px; padding: 8px 10px;
+}
+.evidence-box summary { cursor: pointer; font-weight: 600; color: #a1f0b6; font-size: 12px; }
+.evidence-list { margin: 8px 0 0; padding-left: 16px; color: #a2aea5; font-size: 11px; line-height: 1.5; }
+.action-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; margin-top: 10px; }
+.btn {
+  cursor: pointer; border-radius: 7px; padding: 7px 8px; font-size: 11px; font-weight: 600;
+  border: 1px solid #2a332d; background: #161a17; color: #f1f5f1;
+}
+.btn-allow { border-color: rgba(34,197,94,0.4); color: #86efac; }
+.btn-block { border-color: rgba(239,68,68,0.4); color: #fca5a5; }
+.btn-fp { grid-column: 1 / -1; border-color: rgba(245,158,11,0.4); color: #fcd34d; }
+.action-msg { margin: 8px 0 0; font-size: 11px; color: #a1f0b6; min-height: 14px; }
+.stats-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-bottom: 10px; }
+.stat {
+  background: #121613; border: 1px solid #2a332d; border-radius: 8px; padding: 7px; text-align: center;
+}
+.stat small { display: block; font-size: 10px; color: #a2aea5; }
+.stat strong { font-size: 14px; }
+.policy-form { display: flex; gap: 5px; margin-bottom: 10px; }
+.policy-form input {
+  flex: 1; min-width: 0; background: #0d110e; border: 1px solid #2a332d; border-radius: 6px;
+  padding: 6px 8px; color: #f1f5f1; font-size: 12px;
+}
+.lists { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.lists h4 { margin: 0 0 5px; font-size: 11px; color: #a2aea5; }
+.rule-list {
+  list-style: none; margin: 0; padding: 0; max-height: 110px; overflow-y: auto;
+  background: #121613; border: 1px solid #2a332d; border-radius: 7px;
+}
+.rule-list li {
+  display: flex; justify-content: space-between; align-items: center; gap: 4px;
+  padding: 5px 7px; border-bottom: 1px solid #1c241e; font-size: 11px;
+}
+.rule-list li span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rule-list button {
+  background: transparent; border: 0; color: #f87171; cursor: pointer; font-weight: 700;
+}
+.dashboard-link {
+  display: block; margin-top: 12px; text-align: center; padding: 8px;
+  background: #1c2c21; border: 1px solid #334b3a; color: #a1f0b6;
+  border-radius: 8px; text-decoration: none; font-weight: 600; font-size: 12px;
 }

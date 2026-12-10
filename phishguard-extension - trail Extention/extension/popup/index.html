@@ -3,47 +3,76 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>PhishGuard AI</title>
-    <style>
-      body {
-        margin: 0;
-        padding: 10px;
-        font-family: Arial, sans-serif;
-        width: 300px;
-      }
-      .box {
-        border: 2px solid #ccc;
-        padding: 15px;
-        border-radius: 10px;
-        box-shadow: 0 0 10px #999;
-      }
-      .status {
-        font-size: 18px;
-        font-weight: bold;
-        margin-bottom: 10px;
-      }
-      .phishing {
-        color: red;
-      }
-      .safe {
-        color: green;
-      }
-      .confidence {
-        font-size: 14px;
-        margin-top: 5px;
-      }
-      .details {
-        margin-top: 10px;
-        font-size: 13px;
-      }
-    </style>
+    <title>OminiShield Guard</title>
+    <link rel="stylesheet" href="styles.css" />
   </head>
   <body>
-    <div class="box">
-      <div id="status" class="status">Loading...</div>
-      <div id="confidence" class="confidence"></div>
-      <div id="details" class="details"></div>
-    </div>
+    <header class="header">
+      <div class="brand">
+        <span class="shield">🛡</span>
+        <div>
+          <strong>OminiShield Guard</strong>
+          <small id="backend-pill">Checking engine…</small>
+        </div>
+      </div>
+      <nav class="tabs" role="tablist">
+        <button id="tab-scan" class="tab active" type="button">Scan</button>
+        <button id="tab-rules" class="tab" type="button">Policies</button>
+      </nav>
+    </header>
+
+    <main id="panel-scan" class="panel">
+      <div class="verdict-card">
+        <div class="verdict-row">
+          <span id="verdict-badge" class="badge">Scanning…</span>
+          <span id="risk-score" class="score">--/100</span>
+        </div>
+        <div id="current-url" class="url-box">Loading active tab…</div>
+        <p id="short-desc" class="desc">Analyzing URL, threat intelligence, and SSL status…</p>
+      </div>
+
+      <details class="evidence-box">
+        <summary>View Evidence &amp; Details</summary>
+        <ul id="evidence-list" class="evidence-list"></ul>
+      </details>
+
+      <div class="action-grid">
+        <button id="btn-allow" class="btn btn-allow" type="button">Allowlist Site</button>
+        <button id="btn-block" class="btn btn-block" type="button">Block Site</button>
+        <button id="btn-fp" class="btn btn-fp" type="button">Report False Positive</button>
+      </div>
+      <p id="action-msg" class="action-msg"></p>
+    </main>
+
+    <main id="panel-rules" class="panel hidden">
+      <div class="stats-grid">
+        <div class="stat"><small>Scanned</small><strong id="stat-scanned">0</strong></div>
+        <div class="stat"><small>Blocked</small><strong id="stat-blocked">0</strong></div>
+        <div class="stat"><small>Cache Hits</small><strong id="stat-cache">0</strong></div>
+        <div class="stat"><small>DNR Rules</small><strong id="stat-dnr">0</strong></div>
+      </div>
+
+      <div class="policy-form">
+        <input id="policy-input" type="text" placeholder="domain.com" />
+        <button id="add-allow-btn" class="btn btn-allow" type="button">+ Allow</button>
+        <button id="add-block-btn" class="btn btn-block" type="button">+ Block</button>
+      </div>
+
+      <div class="lists">
+        <div>
+          <h4>Allowlist</h4>
+          <ul id="allowlist-items" class="rule-list"></ul>
+        </div>
+        <div>
+          <h4>Blocklist</h4>
+          <ul id="blocklist-items" class="rule-list"></ul>
+        </div>
+      </div>
+
+      <a class="dashboard-link" href="http://localhost:5173/#/dashboard" target="_blank" rel="noopener noreferrer">
+        Open Security Dashboard ↗
+      </a>
+    </main>
 
     <script src="popup.js"></script>
   </body>

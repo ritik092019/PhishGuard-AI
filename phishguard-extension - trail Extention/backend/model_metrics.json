@@ -1,0 +1,23 @@
+{
+  "dataset_size": 887,
+  "train_size": 709,
+  "test_size": 178,
+  "benign_count": 549,
+  "phishing_count": 338,
+  "feature_count": 28,
+  "accuracy": 0.9775,
+  "precision": 0.9848,
+  "recall": 0.9559,
+  "f1_score": 0.9701,
+  "roc_auc": 0.9945,
+  "false_positive_rate": 0.0091,
+  "cv_f1_mean": 0.9715,
+  "cv_f1_std": 0.0151,
+  "avg_inference_latency_ms": 55.272,
+  "confusion_matrix": {
+    "tn": 109,
+    "fp": 1,
+    "fn": 3,
+    "tp": 65
+  }
+}

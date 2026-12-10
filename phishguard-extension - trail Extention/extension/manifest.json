@@ -1,15 +1,17 @@
 {
   "manifest_version": 3,
-  "name": "PhishGuard AI - Phishing Detector",
-  "version": "1.0",
-  "description": "Detects phishing sites, QR codes, fake SMS, and email links using AI. Blocks harmful sites and blurs others for child safety.",
-  
+  "name": "OminiShield - Real-Time Phishing & Malware Guard",
+  "version": "2.0",
+  "description": "Real-time phishing, fake login, and malicious site protection using calibrated ML, threat intelligence, and Manifest V3 network blocking.",
+
   "permissions": [
     "activeTab",
     "scripting",
     "tabs",
     "storage",
-    "webNavigation"
+    "webNavigation",
+    "declarativeNetRequest",
+    "alarms"
   ],
 
   "host_permissions": [
@@ -31,9 +33,17 @@
     "service_worker": "background.js"
   },
 
+  "content_scripts": [
+    {
+      "matches": ["http://*/*", "https://*/*"],
+      "js": ["content.js"],
+      "run_at": "document_idle"
+    }
+  ],
+
   "web_accessible_resources": [
     {
-      "resources": ["blocked.html"],
+      "resources": ["blocked.html", "blocked.js"],
       "matches": ["<all_urls>"]
     }
   ]

@@ -1,7 +1,8 @@
-
 fastapi
 uvicorn
 pydantic
 scikit-learn==1.7.1
 joblib
 pandas
+numpy
+python-whois
