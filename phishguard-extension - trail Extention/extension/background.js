@@ -390,7 +390,8 @@ chrome.webNavigation.onBeforeNavigate.addListener(async (details) => {
 
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   (async () => {
-    await loadStateFromStorage();
+    try {
+      await loadStateFromStorage();
 
     if (message.type === "SCAN_URL") {
       const result = await scanUrl(message.url, message.source || "browser_extension_popup");
@@ -529,6 +530,10 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
         blocklist: localBlocklist,
         dnrRuleCount: dnrRules.length,
       });
+    }
+    } catch (err) {
+      console.error("OminiShield worker message error:", err);
+      sendResponse({ error: true, message: err?.message || "Worker error" });
     }
   })();
 

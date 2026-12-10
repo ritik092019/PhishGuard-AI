@@ -88,7 +88,20 @@ function renderPolicyList(elementId, entries, removeMsgType) {
 
 function refreshStatsAndPolicies() {
   chrome.runtime.sendMessage({ type: "GET_STATS_AND_POLICY" }, (res) => {
-    if (chrome.runtime.lastError || !res) return;
+    if (chrome.runtime.lastError || !res || res.error) {
+      // Fallback: probe backend health directly in case extension worker needs reload
+      fetch("http://127.0.0.1:8000/health")
+        .then((r) => (r.ok ? r.json() : null))
+        .then((health) => {
+          document.getElementById("backend-pill").textContent = health
+            ? "Reload extension in chrome://extensions/"
+            : "Engine offline";
+        })
+        .catch(() => {
+          document.getElementById("backend-pill").textContent = "Engine offline";
+        });
+      return;
+    }
     document.getElementById("backend-pill").textContent = res.stats?.backendOnline
       ? "Engine online"
       : "Engine offline (local rules active)";
@@ -120,8 +133,22 @@ document.addEventListener("DOMContentLoaded", () => {
       { type: "SCAN_URL", url: currentTabUrl, source: "browser_extension_popup" },
       (res) => {
         if (chrome.runtime.lastError || !res) {
-          document.getElementById("verdict-badge").textContent = "Unknown";
-          document.getElementById("short-desc").textContent = "Unable to communicate with extension worker.";
+          // Fallback: query backend directly if service worker hasn't been reloaded yet
+          fetch("http://127.0.0.1:8000/analyze/url", {
+            method: "POST",
+            headers: { "Content-Type": "application/json", "X-Scan-Source": "browser_extension_popup" },
+            body: JSON.stringify({ url: currentTabUrl }),
+          })
+            .then((r) => {
+              if (!r.ok) throw new Error(`HTTP ${r.status}`);
+              return r.json();
+            })
+            .then((data) => renderVerdict(data))
+            .catch(() => {
+              document.getElementById("verdict-badge").textContent = "Unknown";
+              document.getElementById("short-desc").textContent =
+                "Reload the extension in chrome://extensions/ and ensure port 8000 is running.";
+            });
           return;
         }
         renderVerdict(res);
